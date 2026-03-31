@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# uv
+.python-version
+uv.lock
+
+# Environment / secrets
+.env
+.env.*
+
+# Runtime output
+results.json
+results.csv
+debug_*.png
+ticket.json
+
+# Test cache
+.pytest_cache/
+.coverage
+
+# IDE
+.idea/
+.vscode/
+*.swp

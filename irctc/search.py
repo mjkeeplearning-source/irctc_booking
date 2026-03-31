@@ -61,7 +61,7 @@ async def _get_availability(page: Page, train_card, target_class: str = None) ->
         txt = await td.inner_text()
         if refresh_label in txt and "Refresh" in txt:
             await td.locator("div.link").click()
-            await page.wait_for_timeout(2000)
+            await train_card.locator("td.link.ng-star-inserted").first.wait_for(state="attached", timeout=10000)
             break
 
     date_cells = train_card.locator("td.link.ng-star-inserted")
@@ -105,7 +105,7 @@ async def search_trains(page: Page) -> list[dict]:
     from_field = page.locator("input.ui-autocomplete-input").first
     await human_click(page, from_field)
     await human_type(from_field, from_station)
-    await delay(page, 1200, 2000)
+    await page.locator("li.ui-autocomplete-list-item").first.wait_for(state="visible", timeout=10000)
     await human_click(page, page.locator("li.ui-autocomplete-list-item").first)
     await delay(page, 400, 700)
 
@@ -113,7 +113,7 @@ async def search_trains(page: Page) -> list[dict]:
     to_field = page.locator("input.ui-autocomplete-input").nth(1)
     await human_click(page, to_field)
     await human_type(to_field, to_station)
-    await delay(page, 1200, 2000)
+    await page.locator("li.ui-autocomplete-list-item").first.wait_for(state="visible", timeout=10000)
     await human_click(page, page.locator("li.ui-autocomplete-list-item").first)
     await delay(page, 400, 700)
 
