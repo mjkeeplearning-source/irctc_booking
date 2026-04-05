@@ -170,6 +170,10 @@
       appendLog("A booking is already running.");
       return;
     }
+    if (!res.ok) {
+      appendLog("Failed to start booking (server error: " + res.status + ").");
+      return;
+    }
 
     document.getElementById("startBtn").disabled = true;
     setStatus("running");
