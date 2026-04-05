@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRCTC Booking</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; font-size: 14px; background: #f5f5f5; }
+    .container { display: flex; gap: 16px; padding: 16px; height: 100vh; }
+    .panel { background: white; border-radius: 8px; padding: 16px; overflow-y: auto; }
+    .form-panel { flex: 1; }
+    .log-panel { flex: 1; display: flex; flex-direction: column; }
+    h2 { margin-bottom: 12px; font-size: 16px; }
+    .field { margin-bottom: 10px; }
+    label { display: block; font-weight: bold; margin-bottom: 3px; }
+    input, select { width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; }
+    .passenger-row { border: 1px solid #eee; border-radius: 4px; padding: 10px; margin-bottom: 8px; position: relative; }
+    .passenger-row h4 { margin-bottom: 8px; font-size: 13px; color: #555; }
+    .passenger-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; gap: 8px; }
+    .remove-btn { position: absolute; top: 8px; right: 8px; background: none; border: none; color: #c00; cursor: pointer; font-size: 16px; line-height: 1; }
+    .add-btn { background: none; border: 1px solid #0066cc; color: #0066cc; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-bottom: 12px; width: 100%; }
+    .start-btn { width: 100%; padding: 10px; background: #0066cc; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; margin-top: 4px; }
+    .start-btn:disabled { background: #aaa; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; margin-bottom: 8px; }
+    .badge.idle { background: #eee; color: #555; }
+    .badge.running { background: #fff3cd; color: #856404; }
+    .badge.done { background: #d4edda; color: #155724; }
+    .badge.failed { background: #f8d7da; color: #721c24; }
+    #log { flex: 1; background: #1e1e1e; color: #d4d4d4; font-family: monospace; font-size: 12px; padding: 10px; border-radius: 4px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; min-height: 200px; }
+    .log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .clear-btn { background: none; border: 1px solid #ccc; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="panel form-panel">
+    <h2>Booking Config</h2>
+    <div class="field"><label>FROM</label><input id="from" type="text" placeholder="e.g. NDLS"></div>
+    <div class="field"><label>TO</label><input id="to" type="text" placeholder="e.g. BCT"></div>
+    <div class="field"><label>DATE (DD/MM/YYYY)</label><input id="date" type="text" placeholder="e.g. 10/04/2026"></div>
+    <div class="field"><label>Train Number</label><input id="train" type="text" placeholder="e.g. 12951"></div>
+    <div class="field">
+      <label>Class</label>
+      <select id="class">
+        <option value="SL">SL - Sleeper</option>
+        <option value="3E">3E - AC 3 Economy</option>
+        <option value="3A" selected>3A - AC 3 Tier</option>
+        <option value="2A">2A - AC 2 Tier</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Quota</label>
+      <select id="quota">
+        <option value="GENERAL" selected>GENERAL</option>
+        <option value="TATKAL">TATKAL</option>
+        <option value="PREMIUM TATKAL">PREMIUM TATKAL</option>
+        <option value="LADIES">LADIES</option>
+        <option value="LOWER BERTH/SR.CITIZEN">LOWER BERTH / SR. CITIZEN</option>
+      </select>
+    </div>
+
+    <h2 style="margin-top:16px">Passengers</h2>
+    <div id="passengers"></div>
+    <button class="add-btn" onclick="addPassenger()">+ Add Passenger</button>
+    <button class="start-btn" id="startBtn" onclick="startBooking()">Start Booking</button>
+  </div>
+
+  <div class="panel log-panel">
+    <div class="log-header">
+      <span id="badge" class="badge idle">Idle</span>
+      <button class="clear-btn" onclick="clearLog()">Clear</button>
+    </div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+  const GENDERS = ["Male", "Female", "Transgender"];
+  const BERTHS = ["No Preference", "Lower", "Middle", "Upper", "Side Lower", "Side Upper"];
+  let passengerCount = 0;
+  let eventSource = null;
+
+  function addPassenger(data = {}) {
+    passengerCount++;
+    const idx = passengerCount;
+    const div = document.createElement("div");
+    div.className = "passenger-row";
+    div.id = `pax-${idx}`;
+    div.innerHTML = `
+      <h4>Passenger ${idx}</h4>
+      <button class="remove-btn" onclick="removePassenger(${idx})">x</button>
+      <div class="passenger-grid">
+        <div><label>Name</label><input id="name-${idx}" value="${data.Name || ''}"></div>
+        <div><label>Age</label><input id="age-${idx}" type="number" value="${data.Age || ''}"></div>
+        <div><label>Gender</label>
+          <select id="gender-${idx}">
+            ${GENDERS.map(g => `<option${g === data.Gender ? ' selected' : ''}>${g}</option>`).join('')}
+          </select>
+        </div>
+        <div><label>Berth</label>
+          <select id="berth-${idx}">
+            ${BERTHS.map(b => `<option${b === data.Berth_Preference ? ' selected' : ''}>${b}</option>`).join('')}
+          </select>
+        </div>
+      </div>`;
+    document.getElementById("passengers").appendChild(div);
+    updateRemoveButtons();
+  }
+
+  function removePassenger(idx) {
+    document.getElementById(`pax-${idx}`).remove();
+    updateRemoveButtons();
+  }
+
+  function updateRemoveButtons() {
+    const rows = document.querySelectorAll(".passenger-row");
+    rows.forEach(r => {
+      r.querySelector(".remove-btn").style.display = rows.length > 1 ? "block" : "none";
+    });
+  }
+
+  function getPassengers() {
+    return Array.from(document.querySelectorAll(".passenger-row")).map(row => {
+      const idx = row.id.split("-")[1];
+      return {
+        Name: document.getElementById(`name-${idx}`).value,
+        Age: parseInt(document.getElementById(`age-${idx}`).value),
+        Gender: document.getElementById(`gender-${idx}`).value,
+        Berth_Preference: document.getElementById(`berth-${idx}`).value,
+      };
+    });
+  }
+
+  function setStatus(status) {
+    const badge = document.getElementById("badge");
+    badge.className = `badge ${status}`;
+    badge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+  }
+
+  function appendLog(line) {
+    const log = document.getElementById("log");
+    log.textContent += line + "\n";
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById("log").textContent = "";
+  }
+
+  async function startBooking() {
+    const config = {
+      FROM: document.getElementById("from").value,
+      TO: document.getElementById("to").value,
+      DATE: document.getElementById("date").value,
+      Train_Number: document.getElementById("train").value,
+      Class: document.getElementById("class").value,
+      Quota: document.getElementById("quota").value,
+      Passenger_Details: getPassengers(),
+    };
+
+    await fetch("/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    });
+
+    const res = await fetch("/start", { method: "POST" });
+    if (res.status === 409) {
+      appendLog("A booking is already running.");
+      return;
+    }
+
+    document.getElementById("startBtn").disabled = true;
+    setStatus("running");
+    startStream();
+  }
+
+  function startStream() {
+    if (eventSource) eventSource.close();
+    eventSource = new EventSource("/stream");
+
+    eventSource.onmessage = e => appendLog(e.data);
+
+    eventSource.addEventListener("done", () => {
+      setStatus("done");
+      document.getElementById("startBtn").disabled = false;
+      eventSource.close();
+    });
+
+    eventSource.addEventListener("failed", e => {
+      setStatus("failed");
+      appendLog("FAILED: " + e.data);
+      document.getElementById("startBtn").disabled = false;
+      eventSource.close();
+    });
+
+    eventSource.onerror = () => {
+      if (eventSource.readyState === EventSource.CLOSED) {
+        document.getElementById("startBtn").disabled = false;
+      }
+    };
+  }
+
+  async function loadConfig() {
+    try {
+      const res = await fetch("/config");
+      if (!res.ok) { addPassenger(); return; }
+      const t = await res.json();
+      document.getElementById("from").value = t.FROM || "";
+      document.getElementById("to").value = t.TO || "";
+      document.getElementById("date").value = t.DATE || "";
+      document.getElementById("train").value = t.Train_Number || "";
+      document.getElementById("class").value = t.Class || "3A";
+      document.getElementById("quota").value = t.Quota || "GENERAL";
+      const pax = t.Passenger_Details || [];
+      if (pax.length === 0) { addPassenger(); return; }
+      pax.forEach(p => addPassenger(p));
+    } catch {
+      addPassenger();
+    }
+  }
+
+  loadConfig();
+</script>
+</body>
+</html>
