@@ -5,7 +5,7 @@ import json
 import sys
 from dataclasses import dataclass, field
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -79,8 +79,11 @@ async def index():
 
 @app.get("/config")
 async def get_config():
-    with open("ticket.json") as f:
-        return json.load(f)
+    try:
+        with open("ticket.json") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="ticket.json not found")
 
 
 @app.post("/config")
@@ -94,6 +97,7 @@ async def post_config(config: TicketConfig):
 async def start_booking():
     if state.is_running:
         return JSONResponse(status_code=409, content={"error": "Booking already running"})
+    state.log_queue = asyncio.Queue()
     state.is_running = True
     state.status = "running"
     asyncio.create_task(_run_booking())
