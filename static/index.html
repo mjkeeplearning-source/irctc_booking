@@ -91,8 +91,8 @@
       <h4>Passenger ${idx}</h4>
       <button class="remove-btn" onclick="removePassenger(${idx})">x</button>
       <div class="passenger-grid">
-        <div><label>Name</label><input id="name-${idx}" value="${data.Name || ''}"></div>
-        <div><label>Age</label><input id="age-${idx}" type="number" value="${data.Age || ''}"></div>
+        <div><label>Name</label><input id="name-${idx}"></div>
+        <div><label>Age</label><input id="age-${idx}" type="number"></div>
         <div><label>Gender</label>
           <select id="gender-${idx}">
             ${GENDERS.map(g => `<option${g === data.Gender ? ' selected' : ''}>${g}</option>`).join('')}
@@ -105,6 +105,8 @@
         </div>
       </div>`;
     document.getElementById("passengers").appendChild(div);
+    document.getElementById(`name-${idx}`).value = data.Name || '';
+    document.getElementById(`age-${idx}`).value = data.Age || '';
     updateRemoveButtons();
   }
 
@@ -115,8 +117,9 @@
 
   function updateRemoveButtons() {
     const rows = document.querySelectorAll(".passenger-row");
-    rows.forEach(r => {
+    rows.forEach((r, i) => {
       r.querySelector(".remove-btn").style.display = rows.length > 1 ? "block" : "none";
+      r.querySelector("h4").textContent = `Passenger ${i + 1}`;
     });
   }
 
@@ -159,11 +162,15 @@
       Passenger_Details: getPassengers(),
     };
 
-    await fetch("/config", {
+    const configRes = await fetch("/config", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(config),
     });
+    if (!configRes.ok) {
+      appendLog("Failed to save config (server error: " + configRes.status + ").");
+      return;
+    }
 
     const res = await fetch("/start", { method: "POST" });
     if (res.status === 409) {
