@@ -14,8 +14,12 @@ COOLDOWN_SECONDS = 300
 
 
 @pytest_asyncio.fixture(autouse=True)
-async def randomize_travel_date():
-    """Set a random travel date 30-90 days from today in ticket.json before each test."""
+async def randomize_travel_date(request):
+    """Cooldown between IRCTC integration test runs; skipped for non-async tests."""
+    if not asyncio.iscoroutinefunction(request.node.function):
+        yield
+        return
+
     with open("ticket.json") as f:
         ticket = json.load(f)
 
